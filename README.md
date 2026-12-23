@@ -6,11 +6,14 @@
 
 An Omnivareth project for local desktop interface customization. Initial target: Discord desktop on Linux and Windows.
 
-## Architecture
+## Status
 
-- CLI: installation discovery, explicit patch consent, integrity checks, backup and rollback.
-- Runtime: local theme loading and plugin lifecycle management.
-- Plugins: explicit opt-in, documented capabilities, no credential collection or automated account actions.
-- Compatibility: preserve Electron security settings and original application behavior; fail closed on unknown layouts.
+| Component | Verification |
+|---|---|
+| Plugin lifecycle and CSS helper | Unit tested |
+| Installation detection | Mock Linux/Windows tests passed; Snap and real installations unverified |
+| SHA-256 backup and redirect removal | Mock archive tests passed |
+| Entrypoint redirect | Filesystem tested only; Electron startup precedence unverified |
+| Preload and Webpack integration | Pending |
 
-Development status: initial foundation; live Discord integration is not yet verified.
+Node v22.16.0: 8 tests passed, zero failures. The original archive remains untouched. Unpatch removes the generated redirect and retains the backup. Updated archives require manual reconciliation. No live Discord compatibility claim.
