@@ -1,11 +1,251 @@
 'use strict';
-const Module=require('node:module'),path=require('node:path');
-const electron=require('electron'),originalLoad=Module._load;
-const Original=electron.BrowserWindow;
-const Wrapped=new Proxy(Original,{construct(target,args,newTarget){const options=args[0],prefs=options?.webPreferences;
-// Only known Node-capable preloads; preserve all existing security options.
-if(prefs?.sandbox===false&&typeof prefs.preload==='string'&&path.isAbsolute(prefs.preload)){args=[{...options,webPreferences:{...prefs,preload:path.join(__dirname,'preload.cjs'),additionalArguments:[...(prefs.additionalArguments||[]),'--xelphryn-original-preload='+encodeURIComponent(prefs.preload)]}},...args.slice(1)];}
-return Reflect.construct(target,args,newTarget===Wrapped?target:newTarget);}});
-const facade=Object.create(electron);Object.defineProperty(facade,'BrowserWindow',{value:Wrapped});
-Module._load=function(id,...args){return id==='electron'||id==='electron/main'?facade:Reflect.apply(originalLoad,this,[id,...args]);};
-try{require('../app.asar');}catch(e){Module._load=originalLoad;throw e;}
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+
+const ALLOWED_ORIGINS = new Set([
+  'https://discord.com',
+  'https://discord.com',
+  'https://discord.com',
+]);
+
+function isAuthorizedFrame(event) {
+  const frame = event?.senderFrame;
+  const mainFrame = event?.sender?.mainFrame;
+  if (!frame || !mainFrame || frame !== mainFrame) return false;
+  try {
+    const parsed = new URL(frame.url);
+    return ALLOWED_ORIGINS.has(parsed.origin);
+  } catch {
+    return false;
+  }
+}
+
+function getConfigDir() {
+  const base =
+    process.platform === 'win32'
+      ? process.env.APPDATA || os.homedir()
+      : path.join(os.homedir(), '.config');
+  return path.join(base, 'xelphryn');
+}
+
+function readSettings(configDir) {
+  const file = path.join(configDir, 'settings.json');
+  try {
+    const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return {
+      disabledThemes: Array.isArray(raw.disabledThemes) ? raw.disabledThemes : [],
+      disabledPlugins: Array.isArray(raw.disabledPlugins) ? raw.disabledPlugins : [],
+    };
+  } catch {
+    return { disabledThemes: [], disabledPlugins: [] };
+  }
+}
+
+function writeSettings(configDir, next) {
+  fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
+  const file = path.join(configDir, 'settings.json');
+  const clean = {
+    disabledThemes: Array.isArray(next?.disabledThemes) ? next.disabledThemes.map(String) : [],
+    disabledPlugins: Array.isArray(next?.disabledPlugins) ? next.disabledPlugins.map(String) : [],
+  };
+  fs.writeFileSync(file, JSON.stringify(clean, null, 2) + '\n', { mode: 0o600 });
+  return clean;
+}
+
+function readThemes(configDir) {
+  const dir = path.join(configDir, 'themes');
+  const settings = readSettings(configDir);
+  const disabled = new Set(settings.disabledThemes);
+  let total = '';
+  const list = [];
+  if (!fs.existsSync(dir)) return { css: total, list };
+
+  for (const name of fs.readdirSync(dir).sort()) {
+    if (!name.endsWith('.css')) continue;
+    const file = path.join(dir, name);
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile() || stat.size > 262144) continue;
+    const enabled = !disabled.has(name);
+    list.push({ name, enabled });
+    if (!enabled) continue;
+    total += fs.readFileSync(file, 'utf8') + '\n';
+    if (total.length > 1048576) break;
+  }
+  return { css: total, list };
+}
+
+function readPlugins(configDir) {
+  const dir = path.join(configDir, 'plugins');
+  const settings = readSettings(configDir);
+  const disabled = new Set(settings.disabledPlugins);
+  const plugins = [];
+  if (!fs.existsSync(dir)) return plugins;
+
+  for (const name of fs.readdirSync(dir).sort()) {
+    if (!name.endsWith('.js') && !name.endsWith('.cjs')) continue;
+    const file = path.join(dir, name);
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile() || stat.size > 262144) continue;
+    const enabled = !disabled.has(name);
+    plugins.push({
+      name,
+      enabled,
+      code: enabled ? fs.readFileSync(file, 'utf8') : '',
+    });
+  }
+  return plugins;
+}
+
+function buildRendererBundle(baseDir, configDir) {
+  const sources = ['webpack', 'theme', 'runtime'].map((name) =>
+    fs.readFileSync(path.join(baseDir, name + '.cjs'), 'utf8')
+  );
+  const plugins = readPlugins(configDir).filter((p) => p.enabled);
+
+  const pluginLoader = plugins
+    .map(
+      (p) =>
+        'try{' +
+        'const module={exports:{}};const exports=module.exports;' +
+        '(function(Xelphryn,module,exports){' +
+        p.code +
+        '\n})(window.Xelphryn,module,exports);' +
+        'const def=module.exports?.default||module.exports;' +
+        'if(def&&typeof def.start==="function"){window.Xelphryn.runtime.register(' +
+        JSON.stringify(p.name) +
+        ',def);window.Xelphryn.runtime.start(' +
+        JSON.stringify(p.name) +
+        ');}' +
+        '}catch(e){console.error("[Xelphryn] Plugin failed:",' +
+        JSON.stringify(p.name) +
+        ',e);}'
+    )
+    .join('');
+
+  return (
+    '(()=>{if(window.Xelphryn)return;const modules={};' +
+    sources
+      .map(
+        (source, i) =>
+          '{const module={exports:{}};{' + source + '};modules[' + i + ']=module.exports;}'
+      )
+      .join('') +
+    'const webpack=modules[0].createWebpack(window);webpack.install();' +
+    'window.Xelphryn=Object.freeze({webpack,runtime:new modules[2].Runtime(),updateTheme:css=>modules[1].updateTheme(document,css)});' +
+    pluginLoader +
+    '})()'
+  );
+}
+
+function attachSessionPreload(ses, preloadPath) {
+  if (!ses || ses.__xelphrynAttached) return;
+  ses.__xelphrynAttached = true;
+  if (typeof ses.registerPreloadScript === 'function') {
+    ses.registerPreloadScript({
+      type: 'frame',
+      id: 'xelphryn-preload',
+      filePath: preloadPath,
+    });
+  } else if (typeof ses.setPreloads === 'function' && typeof ses.getPreloads === 'function') {
+    const existing = ses.getPreloads();
+    if (!existing.includes(preloadPath)) {
+      ses.setPreloads([...existing, preloadPath]);
+    }
+  }
+}
+
+function installMainHooks(electron, baseDir) {
+  const { app, ipcMain, session, BrowserWindow } = electron;
+  const preloadPath = path.join(baseDir, 'preload.cjs');
+  const configDir = getConfigDir();
+  const themeDir = path.join(configDir, 'themes');
+  const pluginDir = path.join(configDir, 'plugins');
+
+  function broadcastThemes() {
+    let css = '';
+    try {
+      css = readThemes(configDir).css;
+    } catch {
+      return;
+    }
+    for (const win of BrowserWindow.getAllWindows()) {
+      const wc = win.webContents;
+      if (!wc || wc.isDestroyed()) continue;
+      try {
+        const origin = new URL(wc.getURL()).origin;
+        if (ALLOWED_ORIGINS.has(origin)) {
+          wc.send('xelphryn:theme-css', css);
+        }
+      } catch {}
+    }
+  }
+
+  ipcMain.on('xelphryn:sync-bootstrap', (event) => {
+    if (!isAuthorizedFrame(event)) {
+      event.returnValue = null;
+      return;
+    }
+    let css = '';
+    try {
+      css = readThemes(configDir).css;
+    } catch {}
+    event.returnValue = {
+      bundle: buildRendererBundle(baseDir, configDir),
+      css,
+    };
+  });
+
+  ipcMain.handle('xelphryn:get-state', (event) => {
+    if (!isAuthorizedFrame(event)) throw Error('Unauthorized frame');
+    return {
+      configDir,
+      settings: readSettings(configDir),
+      themes: readThemes(configDir).list,
+      plugins: readPlugins(configDir).map(({ name, enabled }) => ({ name, enabled })),
+    };
+  });
+
+  ipcMain.handle('xelphryn:save-settings', (event, next) => {
+    if (!isAuthorizedFrame(event)) throw Error('Unauthorized frame');
+    const saved = writeSettings(configDir, next);
+    broadcastThemes();
+    return saved;
+  });
+
+  app.on('session-created', (ses) => {
+    attachSessionPreload(ses, preloadPath);
+  });
+
+  app.whenReady().then(() => {
+    attachSessionPreload(session.defaultSession, preloadPath);
+    try {
+      fs.mkdirSync(themeDir, { recursive: true, mode: 0o700 });
+      fs.mkdirSync(pluginDir, { recursive: true, mode: 0o700 });
+      let timer;
+      const trigger = () => {
+        clearTimeout(timer);
+        timer = setTimeout(broadcastThemes, 75);
+      };
+      fs.watch(themeDir, trigger);
+      fs.watch(configDir, (_evt, filename) => {
+        if (filename === 'settings.json') trigger();
+      });
+    } catch {}
+  });
+}
+
+if (process.versions?.electron) {
+  const electron = require('electron');
+  installMainHooks(electron, __dirname);
+  require('../xelphryn-original/app.asar');
+}
+
+module.exports = {
+  isAuthorizedFrame,
+  buildRendererBundle,
+  attachSessionPreload,
+  installMainHooks,
+  readSettings,
+  writeSettings,
+};

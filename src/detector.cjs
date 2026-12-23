@@ -10,7 +10,7 @@ function detect({platform=process.platform,home=os.homedir(),local=process.env.L
    let versions=[]; try{versions=fs.readdirSync(root).filter(n=>/^app-\d+(\.\d+)*$/.test(n)).sort((a,b)=>b.localeCompare(a,undefined,{numeric:true}));}catch(e){if(!['ENOENT','ENOTDIR'].includes(e.code))throw e;}
    for(const base of [...versions.map(v=>path.join(root,v)),root,path.join(root,'discord'),path.join(root,'config',name)]){
     const resources=path.join(base,'resources');
-    if(fs.existsSync(path.join(resources,'app.asar'))){results.push({channel,resources});break;}
+    if((fs.existsSync(path.join(resources, "app.asar")) || fs.existsSync(path.join(resources, "xelphryn-original", "app.asar")))){results.push({channel,resources});break;}
    }
   }
  }
