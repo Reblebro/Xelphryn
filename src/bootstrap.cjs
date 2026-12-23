@@ -150,7 +150,7 @@ function buildRendererBundle(baseDir, configDir) {
       )
       .join('') +
     'const webpack=modules[0].createWebpack(window);webpack.install();' +
-    'window.Xelphryn=Object.freeze({webpack,runtime:new modules[2].Runtime(),updateTheme:css=>modules[1].updateTheme(document,css)});modules[3].installSettingsUI(window,document);' +
+    'Object.defineProperty(window,"Xelphryn",{value:Object.freeze({webpack,runtime:new modules[2].Runtime(),updateTheme:css=>modules[1].updateTheme(document,css)}),enumerable:false,configurable:false,writable:false});modules[3].installSettingsUI(window,document);' +
     pluginLoader +
     '})()'
   );
