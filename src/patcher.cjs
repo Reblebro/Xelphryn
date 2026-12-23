@@ -49,7 +49,7 @@ function patch(resources) {
       path.join(stageApp, 'package.json'),
       JSON.stringify({ name: 'xelphryn-bootstrap', main: 'index.cjs' })
     );
-    for (const name of ['bootstrap', 'preload', 'webpack', 'theme', 'runtime']) {
+    for (const name of ['bootstrap', 'preload', 'webpack', 'theme', 'runtime', 'ui']) {
       fs.copyFileSync(path.join(__dirname, name + '.cjs'), path.join(stageApp, name + '.cjs'));
     }
     fs.writeFileSync(path.join(stageApp, 'index.cjs'), "require('./bootstrap.cjs');\n");
@@ -109,6 +109,7 @@ function unpatch(resources) {
     'preload.cjs',
     'runtime.cjs',
     'theme.cjs',
+    'ui.cjs',
     'webpack.cjs',
   ];
   if (

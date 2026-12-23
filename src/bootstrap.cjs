@@ -98,7 +98,7 @@ function readPlugins(configDir) {
 }
 
 function buildRendererBundle(baseDir, configDir) {
-  const sources = ['webpack', 'theme', 'runtime'].map((name) =>
+  const sources = ['webpack', 'theme', 'runtime', 'ui'].map((name) =>
     fs.readFileSync(path.join(baseDir, name + '.cjs'), 'utf8')
   );
   const plugins = readPlugins(configDir).filter((p) => p.enabled);
@@ -132,7 +132,7 @@ function buildRendererBundle(baseDir, configDir) {
       )
       .join('') +
     'const webpack=modules[0].createWebpack(window);webpack.install();' +
-    'window.Xelphryn=Object.freeze({webpack,runtime:new modules[2].Runtime(),updateTheme:css=>modules[1].updateTheme(document,css)});' +
+    'window.Xelphryn=Object.freeze({webpack,runtime:new modules[2].Runtime(),updateTheme:css=>modules[1].updateTheme(document,css)});modules[3].installSettingsUI(window,document);' +
     pluginLoader +
     '})()'
   );
