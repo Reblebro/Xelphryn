@@ -257,10 +257,10 @@ function installSettingsUI(win, doc) {
         const left = doc.createElement('div');
         const nameEl = doc.createElement('div');
         nameEl.className = 'xel-name';
-        nameEl.textContent = item.name;
+        nameEl.textContent = item.title || item.name;
         const metaEl = doc.createElement('div');
         metaEl.className = 'xel-meta';
-        metaEl.textContent = !disabledPlugins.has(item.name) ? 'Running in renderer' : 'Disabled';
+        metaEl.textContent = (item.description || '') + ' (' + item.name + ')';
         left.append(nameEl, metaEl);
 
         const btn = doc.createElement('button');
@@ -315,7 +315,11 @@ function installSettingsUI(win, doc) {
         const left = doc.createElement('div');
         const nameEl = doc.createElement('div');
         nameEl.className = 'xel-name';
-        nameEl.textContent = item.name;
+        nameEl.textContent = item.name.replace(/\.css$/, '').split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+        const themeSub = doc.createElement('div');
+        themeSub.className = 'xel-meta';
+        themeSub.textContent = item.name;
+        left.appendChild(themeSub);
         left.appendChild(nameEl);
 
         const actions = doc.createElement('div');

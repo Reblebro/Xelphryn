@@ -75,6 +75,20 @@ function readThemes(configDir) {
   return { css: total, list };
 }
 
+function parsePluginMeta(filename, raw) {
+  const nameMatch = raw.match(/^\/\/\s*@name\s+(.+)$/m);
+  const descMatch = raw.match(/^\/\/\s*@description\s+(.+)$/m);
+  const fallbackTitle = filename
+    .replace(/\.(c?js)$/, '')
+    .split('-')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+  return {
+    title: nameMatch ? nameMatch[1].trim() : fallbackTitle,
+    description: descMatch ? descMatch[1].trim() : 'Custom Xelphryn user module.',
+  };
+}
+
 function readPlugins(configDir) {
   const dir = path.join(configDir, 'plugins');
   const settings = readSettings(configDir);
@@ -87,11 +101,15 @@ function readPlugins(configDir) {
     const file = path.join(dir, name);
     const stat = fs.lstatSync(file);
     if (!stat.isFile() || stat.size > 262144) continue;
+    const raw = fs.readFileSync(file, 'utf8');
+    const meta = parsePluginMeta(name, raw);
     const enabled = !disabled.has(name);
     plugins.push({
       name,
+      title: meta.title,
+      description: meta.description,
       enabled,
-      code: enabled ? fs.readFileSync(file, 'utf8') : '',
+      code: enabled ? raw : '',
     });
   }
   return plugins;
@@ -202,7 +220,7 @@ function installMainHooks(electron, baseDir) {
       configDir,
       settings: readSettings(configDir),
       themes: readThemes(configDir).list,
-      plugins: readPlugins(configDir).map(({ name, enabled }) => ({ name, enabled })),
+      plugins: readPlugins(configDir).map(({ name, title, description, enabled }) => ({ name, title, description, enabled })),
     };
   });
 
