@@ -20,6 +20,9 @@ try {
     Object.freeze({
       getState: () => ipcRenderer.invoke('xelphryn:get-state'),
       saveSettings: (next) => ipcRenderer.invoke('xelphryn:save-settings', next),
+      readTheme: (name) => ipcRenderer.invoke('xelphryn:read-theme', name),
+      saveTheme: (name, css) => ipcRenderer.invoke('xelphryn:save-theme', name, css),
+      saveAsset: (name, url) => ipcRenderer.invoke('xelphryn:save-asset', name, url),
     })
   );
 } catch {}

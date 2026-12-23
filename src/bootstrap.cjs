@@ -213,6 +213,42 @@ function installMainHooks(electron, baseDir) {
     return saved;
   });
 
+
+  ipcMain.handle('xelphryn:read-theme', (event, name) => {
+    if (!isAuthorizedFrame(event)) throw Error('Unauthorized frame');
+    const safe = path.basename(String(name || ''));
+    if (!safe.endsWith('.css')) throw Error('Invalid theme name');
+    const file = path.join(themeDir, safe);
+    return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  });
+
+  ipcMain.handle('xelphryn:save-theme', (event, name, cssText) => {
+    if (!isAuthorizedFrame(event)) throw Error('Unauthorized frame');
+    const safe = path.basename(String(name || '')).replace(/[^a-zA-Z0-9._-]/g, '-');
+    if (!safe.endsWith('.css') || safe.length > 64) throw Error('Invalid theme filename');
+    fs.mkdirSync(themeDir, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(path.join(themeDir, safe), String(cssText || ''), { mode: 0o600 });
+    broadcastThemes();
+    return safe;
+  });
+
+  ipcMain.handle('xelphryn:save-asset', async (event, filename, url) => {
+    if (!isAuthorizedFrame(event)) throw Error('Unauthorized frame');
+    const parsed = new URL(String(url || ''));
+    if (parsed.protocol !== 'https:' || !/(discord(app)?\.com|discordapp\.net)$/.test(parsed.hostname)) {
+      throw Error('Untrusted CDN host');
+    }
+    const assetsDir = path.join(configDir, 'assets');
+    fs.mkdirSync(assetsDir, { recursive: true, mode: 0o700 });
+    const safe = path.basename(String(filename || 'asset.png')).replace(/[^a-zA-Z0-9._-]/g, '_');
+    const res = await fetch(parsed.toString());
+    if (!res.ok) throw Error('Download failed: ' + res.status);
+    const buf = Buffer.from(await res.arrayBuffer());
+    const dest = path.join(assetsDir, safe);
+    fs.writeFileSync(dest, buf, { mode: 0o600 });
+    return dest;
+  });
+
   app.on('session-created', (ses) => {
     attachSessionPreload(ses, preloadPath);
   });
