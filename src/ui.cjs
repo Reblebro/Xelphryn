@@ -124,12 +124,23 @@ function installSettingsUI(win, doc) {
   }
 
   function findContentContainer(sidebar) {
+    const sRect = sidebar.getBoundingClientRect();
+    let best = null;
+    let bestArea = 0;
     let parent = sidebar.parentElement;
-    for (let i = 0; i < 6 && parent; i++) {
-      const candidates = parent.querySelectorAll('main, [class*="contentColumn"], [class*="customScroller"]');
-      for (const el of candidates) {
-        if (!sidebar.contains(el) && el.offsetWidth > 320) return el;
+    for (let i = 0; i < 8 && parent; i++) {
+      for (const el of parent.querySelectorAll('div, main, section')) {
+        if (el.contains(sidebar) || sidebar.contains(el)) continue;
+        const r = el.getBoundingClientRect();
+        if (r.left >= sRect.right - 20 && r.width > 340 && r.height > 300) {
+          const area = r.width * r.height;
+          if (area > bestArea && el.children.length > 0) {
+            best = el;
+            bestArea = area;
+          }
+        }
       }
+      if (best) return best;
       parent = parent.parentElement;
     }
     return null;
