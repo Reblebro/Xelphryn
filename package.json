@@ -1,8 +1,11 @@
 {
   "name": "xelphryn",
-  "version": "0.0.1",
+  "version": "0.1.0-dev",
   "private": true,
   "type": "commonjs",
+  "bin": {
+    "xelphryn": "./bin/xelphryn.cjs"
+  },
   "scripts": {
     "test": "node --test"
   },
