@@ -315,8 +315,8 @@ function installSettingsUI(win, doc) {
     panel.appendChild(tabsBar);
 
     if (activeTab === 'plugins') {
-      const layoutMode = state.settings.pluginLayout || 'cards';
-      const densityVal = Number(state.settings.pluginDensity ?? 14);
+      const layoutMode = win.__xelUiLayout || state.settings.pluginLayout || 'cards';
+      const densityVal = Number(win.__xelUiDensity ?? state.settings.pluginDensity ?? 14);
       panel.style.setProperty('--xel-pad', `${densityVal}px ${densityVal + 2}px`);
       panel.style.setProperty('--xel-gap', `${Math.max(8, densityVal - 2)}px`);
 
@@ -331,6 +331,7 @@ function installSettingsUI(win, doc) {
         mBtn.className = 'xel-btn' + (layoutMode === mode ? '' : ' off');
         mBtn.textContent = label;
         mBtn.onclick = async () => {
+          win.__xelUiLayout = mode;
           await win.XelphrynNative?.saveSettings({
             ...state.settings,
             pluginLayout: mode,
@@ -352,6 +353,7 @@ function installSettingsUI(win, doc) {
       slider.style.cssText = 'width:110px;accent-color:#7c5cff;cursor:pointer;';
       slider.oninput = () => {
         const v = Number(slider.value);
+        win.__xelUiDensity = v;
         panel.style.setProperty('--xel-pad', `${v}px ${v + 2}px`);
         panel.style.setProperty('--xel-gap', `${Math.max(8, v - 2)}px`);
       };
