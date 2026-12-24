@@ -18,7 +18,7 @@ else
     git -C "$REPO_DIR" pull --ff-only
   else
     rm -rf "$REPO_DIR"
-    git clone "https://github.comReblebro/Xelphryn.git" "$REPO_DIR"
+    git clone "https://github.com/Reblebro/XelphrynReblebro/Xelphryn.git" "$REPO_DIR"
   fi
 fi
 

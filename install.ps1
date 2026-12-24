@@ -19,7 +19,7 @@ if (Test-Path (Join-Path $PSScriptRoot "bin\xelphryn.cjs")) {
   $RepoDir = $PSScriptRoot
 } else {
   $ZipFile = Join-Path $env:TEMP "xelphryn-main.zip"
-  Invoke-WebRequest -Uri "https://github.comReblebro/Xelphryn/archive/refs/heads/main.zip" -OutFile $ZipFile -UseBasicParsing
+  Invoke-WebRequest -Uri "https://github.com/Reblebro/XelphrynReblebro/Xelphryn/archive/refs/heads/main.zip" -OutFile $ZipFile -UseBasicParsing
   if (Test-Path $RepoDir) { Remove-Item -Recurse -Force $RepoDir }
   Expand-Archive -Path $ZipFile -DestinationPath $InstallRoot -Force
   Rename-Item -Path (Join-Path $InstallRoot "Xelphryn-main") -NewName "repo"

@@ -8,19 +8,19 @@
 Run this single line in PowerShell (auto-installs Node.js if needed, downloads Xelphryn, patches Discord, and enables auto-repatching):
 
 ```powershell
-irm https://githubusercontent.comReblebro/Xelphryn/main/install.ps1 | iex
+irm https://githubusercontent.com/Reblebro/Xelphryn/main/install.ps1 | iex
 ```
 
-Or download [`install.ps1`](https://githubusercontent.comReblebro/Xelphryn/main/install.ps1) directly, right-click it, and choose **Run with PowerShell**.
+Or download [`install.ps1`](https://githubusercontent.com/Reblebro/Xelphryn/main/install.ps1) directly, right-click it, and choose **Run with PowerShell**.
 
 ### Linux (Bash)
 Run this single line in your terminal:
 
 ```bash
-curl -fsSL https://githubusercontent.comReblebro/Xelphryn/main/install.sh | bash
+curl -fsSL https://githubusercontent.com/Reblebro/Xelphryn/main/install.sh | bash
 ```
 
-Or download [`install.sh`](https://githubusercontent.comReblebro/Xelphryn/main/install.sh) and run `bash install.sh`.
+Or download [`install.sh`](https://githubusercontent.com/Reblebro/Xelphryn/main/install.sh) and run `bash install.sh`.
 
 ## Highlights
 
