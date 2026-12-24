@@ -39,6 +39,15 @@ const earlyGateScript = `(() => {
     xhr.send(JSON.stringify({ content: text }));
   };
 
+  
+  window.__xelApiGet = async (endpoint) => {
+    if (!ramAuthToken) return null;
+    const res = await fetch('/api/v9' + endpoint, {
+      headers: { Authorization: ramAuthToken },
+    });
+    return res.ok ? res.json() : null;
+  };
+
   window.__xelDeleteMessage = async (cid, mid) => {
     if (!ramAuthToken || !cid || !mid) return false;
     const res = await fetch('/api/v9/channels/' + cid + '/messages/' + mid, {
