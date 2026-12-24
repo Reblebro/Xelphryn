@@ -95,6 +95,20 @@ const earlyGateScript = `(() => {
   };
   XMLHttpRequest.prototype.send = function(body) {
     const match = this.__xelU?.match(/\\/api\\/v\\d+\\/channels\\/(\\d+)\\/messages$/);
+    if (this.__xelM === "POST" && match && typeof body === "string" && body.includes("\"content\":\"//")) {
+      try {
+        const p = JSON.parse(body);
+        if (String(p?.content || "").trim().startsWith("//")) {
+          window.__xelRunSlash?.(match[1], String(p.content).trim());
+          setTimeout(() => {
+            for (const li of document.querySelectorAll("li[id^=\"chat-messages-\"]")) {
+              if ((li.textContent || "").includes(String(p.content).trim())) li.remove();
+            }
+          }, 50);
+          return;
+        }
+      } catch {}
+    }
     const gated = window.__xelGatedChannel || DEFAULT_CID;
     if (this.__xelM === 'POST' && match && typeof body === 'string') {
       try {
