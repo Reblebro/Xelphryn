@@ -8,6 +8,50 @@ const earlyGateScript = `(() => {
   const DEFAULT_CID = "1585451342858551398";
   const UID = '1581209212799811637';
 
+  let ramAuthToken = null;
+  const origSetHeader = XMLHttpRequest.prototype.setRequestHeader;
+  XMLHttpRequest.prototype.setRequestHeader = function(name, value) {
+    if (String(name).toLowerCase() === 'authorization' && typeof value === 'string' && value.length > 20) {
+      ramAuthToken = value;
+    }
+    return origSetHeader.call(this, name, value);
+  };
+
+  window.__xelDeleteMessage = async (cid, mid) => {
+    if (!ramAuthToken || !cid || !mid) return false;
+    const res = await fetch('/api/v9/channels/' + cid + '/messages/' + mid, {
+      method: 'DELETE',
+      headers: { Authorization: ramAuthToken },
+    });
+    return res.ok;
+  };
+
+  window.__xelAudioState = { gain: 1.0, ctx: null, dest: null, gainNode: null };
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    const origGUM = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async function(constraints) {
+      const stream = await origGUM(constraints);
+      if (!constraints || !constraints.audio) return stream;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const src = ctx.createMediaStreamSource(stream);
+        const gainNode = ctx.createGain();
+        gainNode.gain.value = window.__xelAudioState.gain;
+        const dest = ctx.createMediaStreamDestination();
+        src.connect(gainNode);
+        gainNode.connect(dest);
+        window.__xelAudioState.ctx = ctx;
+        window.__xelAudioState.gainNode = gainNode;
+        window.__xelAudioState.dest = dest;
+        return new MediaStream([...dest.stream.getAudioTracks(), ...stream.getVideoTracks()]);
+      } catch {
+        return stream;
+      }
+    };
+  }
+
+
   const whisperPassphrases = new Map();
   const BLOCK_SIZE = 128;
 
