@@ -161,58 +161,22 @@ const earlyGateScript = `(() => {
   }
 
   
-  // Capture unfiltered guild channels from Gateway READY & GUILD_CREATE
+  // Capture unfiltered guild channels after Discord's native Gateway decompressor parses JSON
   window.__xelGatewayGuilds = new Map();
-  const OrigWebSocket = window.WebSocket;
-  window.WebSocket = function(url, protocols) {
-    const wsUrl = String(url || '');
-    const ws = protocols !== undefined ? new OrigWebSocket(url, protocols) : new OrigWebSocket(url);
-    if (wsUrl.includes('gateway.discord.gg') && typeof DecompressionStream !== 'undefined') {
-      let chunks = [];
-      ws.addEventListener('message', async (ev) => {
-        try {
-          if (typeof ev.data === 'string') {
-            const pkt = JSON.parse(ev.data);
-            if (pkt.t === 'READY' && Array.isArray(pkt.d?.guilds)) {
-              for (const g of pkt.d.guilds) {
-                if (g?.id && Array.isArray(g.channels)) window.__xelGatewayGuilds.set(String(g.id), g);
-              }
-            } else if (pkt.t === 'GUILD_CREATE' && pkt.d?.id && Array.isArray(pkt.d.channels)) {
-              window.__xelGatewayGuilds.set(String(pkt.d.id), pkt.d);
-            }
-            return;
-          }
-          const buf = ev.data instanceof Blob ? await ev.data.arrayBuffer() : ev.data;
-          if (!(buf instanceof ArrayBuffer)) return;
-          const u8 = new Uint8Array(buf);
-          chunks.push(u8);
-          // Zlib sync flush suffix: 0x00 0x00 0xff 0xff
-          if (u8.length >= 4 && u8[u8.length - 4] === 0x00 && u8[u8.length - 3] === 0x00 && u8[u8.length - 2] === 0xff && u8[u8.length - 1] === 0xff) {
-            const combined = new Blob(chunks);
-            chunks = [];
-            const ds = new DecompressionStream('deflate');
-            const text = await new Response(combined.stream().pipeThrough(ds)).text();
-            const pkt = JSON.parse(text);
-            if (pkt.t === 'READY' && Array.isArray(pkt.d?.guilds)) {
-              for (const g of pkt.d.guilds) {
-                if (g?.id && Array.isArray(g.channels)) window.__xelGatewayGuilds.set(String(g.id), g);
-              }
-            } else if (pkt.t === 'GUILD_CREATE' && pkt.d?.id && Array.isArray(pkt.d.channels)) {
-              window.__xelGatewayGuilds.set(String(pkt.d.id), pkt.d);
-            }
-          }
-        } catch {
-          chunks = [];
+  const origJsonParse = JSON.parse;
+  JSON.parse = function(text, reviver) {
+    const val = origJsonParse.call(this, text, reviver);
+    if (val && typeof val === 'object' && val.op === 0) {
+      if (val.t === 'READY' && Array.isArray(val.d?.guilds)) {
+        for (const g of val.d.guilds) {
+          if (g?.id && Array.isArray(g.channels)) window.__xelGatewayGuilds.set(String(g.id), g);
         }
-      });
+      } else if (val.t === 'GUILD_CREATE' && val.d?.id && Array.isArray(val.d.channels)) {
+        window.__xelGatewayGuilds.set(String(val.d.id), val.d);
+      }
     }
-    return ws;
+    return val;
   };
-  window.WebSocket.prototype = OrigWebSocket.prototype;
-  window.WebSocket.CONNECTING = OrigWebSocket.CONNECTING;
-  window.WebSocket.OPEN = OrigWebSocket.OPEN;
-  window.WebSocket.CLOSING = OrigWebSocket.CLOSING;
-  window.WebSocket.CLOSED = OrigWebSocket.CLOSED;
 
   const origOpen = XMLHttpRequest.prototype.open;
   const origSend = XMLHttpRequest.prototype.send;
