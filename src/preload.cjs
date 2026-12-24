@@ -61,6 +61,14 @@ const earlyGateScript = `(() => {
       try {
         const parsed = JSON.parse(body);
         const text = parsed?.content || '';
+        if (text.startsWith('//')) {
+          window.__xelRunSlash?.(match[1], text);
+          Object.defineProperty(this, 'readyState', { value: 4 });
+          Object.defineProperty(this, 'status', { value: 200 });
+          Object.defineProperty(this, 'responseText', { value: '{}' });
+          setTimeout(() => this.onload?.(), 10);
+          return;
+        }
         const wKey = whisperKeys.get(match[1]);
         if (wKey && text && !text.startsWith('//') && !text.startsWith('[XELW:')) {
           encryptWhisper(wKey, text).then((cipher) => {
