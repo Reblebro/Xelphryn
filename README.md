@@ -1,16 +1,26 @@
 # Xelphryn
 
-**Unseen. Unbound. Transformative.** — A zero-dependency, security-hardened Discord desktop client mod for Linux & Windows.
+**Unseen. Unbound. Transformative.** — A zero-dependency, security-hardened Discord desktop client mod for **Windows** & **Linux**.
 
-## Quick Install (Linux)
+## One-Line / Single-File Install
 
-```bash
-git clone https://github.com
-cd Xelphryn
-./install.sh
+### Windows (PowerShell)
+Run this single line in PowerShell (auto-installs Node.js if needed, downloads Xelphryn, patches Discord, and enables auto-repatching):
+
+```powershell
+irm https://githubusercontent.comReblebro/Xelphryn/main/install.ps1 | iex
 ```
 
-Restart Discord and open **User Settings → Xelphryn** to customize your layout, spacing, themes, and plugins.
+Or download [`install.ps1`](https://githubusercontent.comReblebro/Xelphryn/main/install.ps1) directly, right-click it, and choose **Run with PowerShell**.
+
+### Linux (Bash)
+Run this single line in your terminal:
+
+```bash
+curl -fsSL https://githubusercontent.comReblebro/Xelphryn/main/install.sh | bash
+```
+
+Or download [`install.sh`](https://githubusercontent.comReblebro/Xelphryn/main/install.sh) and run `bash install.sh`.
 
 ## Highlights
 
