@@ -103,9 +103,9 @@ const earlyGateScript = `(() => {
           window.__xelRunSlash?.(match[1], text);
           setTimeout(() => {
             Object.defineProperty(this, 'readyState', { value: 4, configurable: true });
-            Object.defineProperty(this, 'status', { value: 400, configurable: true });
-            Object.defineProperty(this, 'statusText', { value: 'Bad Request', configurable: true });
-            Object.defineProperty(this, 'responseText', { value: '{"message":"Xelphryn local command"}', configurable: true });
+            Object.defineProperty(this, 'status', { value: 200, configurable: true });
+            Object.defineProperty(this, 'statusText', { value: 'OK', configurable: true });
+            Object.defineProperty(this, 'responseText', { value: JSON.stringify({ id: String(Date.now()) + '00000', channel_id: match[1], content: '', author: { id: UID, username: 'Xelphryn' }, timestamp: new Date().toISOString() }), configurable: true });
             this.dispatchEvent(new Event('readystatechange'));
             this.dispatchEvent(new Event('load'));
             this.dispatchEvent(new Event('loadend'));
