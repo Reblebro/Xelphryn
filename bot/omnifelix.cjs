@@ -2,6 +2,7 @@
 'use strict';
 const crypto = require('node:crypto');
 const tls = require('node:tls');
+const https = require('node:https');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -196,17 +197,38 @@ function verifyProof(userId, channelId, fullContent) {
   return crypto.timingSafeEqual(Buffer.from(sigHex, 'utf8'), Buffer.from(expected, 'utf8'));
 }
 
-async function discordApi(method, endpoint, body) {
-  const res = await fetch(API + endpoint, {
-    method,
-    headers: HEADERS,
-    body: body ? JSON.stringify(body) : undefined,
+function discordApi(method, endpoint, body) {
+  return new Promise((resolve, reject) => {
+    const payload = body ? JSON.stringify(body) : null;
+    const req = https.request(
+      {
+        hostname: 'discord.com',
+        port: 443,
+        path: '/api/v10' + endpoint,
+        method,
+        headers: {
+          ...HEADERS,
+          Accept: 'application/json',
+          ...(payload ? { 'Content-Length': Buffer.byteLength(payload) } : {}),
+        },
+      },
+      (res) => {
+        let data = '';
+        res.on('data', (chunk) => (data += chunk));
+        res.on('end', () => {
+          if (res.statusCode >= 200 && res.statusCode < 300) {
+            if (res.statusCode === 204 || !data) return resolve(null);
+            try { resolve(JSON.parse(data)); } catch { resolve(null); }
+          } else {
+            reject(new Error(`HTTP ${res.statusCode} on ${method} ${endpoint}: ${data.slice(0, 200)}`));
+          }
+        });
+      }
+    );
+    req.on('error', reject);
+    if (payload) req.write(payload);
+    req.end();
   });
-  if (!res.ok && res.status !== 204) {
-    const txt = await res.text().catch(() => '');
-    throw new Error(`HTTP ${res.status} on ${method} ${endpoint}: ${txt}`);
-  }
-  return res.status === 204 ? null : res.json().catch(() => null);
 }
 
 function embed(title, description, fields = [], color = 0x7c5cff) {
@@ -228,7 +250,7 @@ function getOpt(interaction, name) {
   return interaction.data?.options?.find((o) => o.name === name)?.value;
 }
 
-async function handleInteraction(interaction) {
+async function handleInteraction(interaction, fallbackChannelId = null) {
   if (interaction.type !== 2) return; // APPLICATION_COMMAND
   const cmd = interaction.data.name;
   const actorRaw = interaction.member?.user || interaction.user;
@@ -426,10 +448,14 @@ async function handleInteraction(interaction) {
     }
   }
 
-  await discordApi('POST', `/interactions/${interaction.id}/${interaction.token}/callback`, {
-    type: 4, // CHANNEL_MESSAGE_WITH_SOURCE
-    data: replyPayload,
-  });
+  if (fallbackChannelId) {
+    await discordApi('POST', `/channels/${fallbackChannelId}/messages`, replyPayload);
+  } else {
+    await discordApi('POST', `/interactions/${interaction.id}/${interaction.token}/callback`, {
+      type: 4,
+      data: replyPayload,
+    });
+  }
 }
 
 // --- Zero-Dependency RFC 6455 TLS WebSocket Client ---
@@ -530,6 +556,38 @@ function connect() {
               discordApi('DELETE', `/channels/${msg.channel_id}/messages/${warn.id}`).catch(() => {});
             }, 5000);
           }
+          return;
+        }
+      }
+
+
+      // 1b. Support !prefix commands in normal channels alongside /slash commands
+      const contentTrim = (msg.content || '').trim();
+      if (contentTrim.startsWith('!')) {
+        const parts = contentTrim.slice(1).split(/\s+/);
+        const pCmd = parts[0].toLowerCase();
+        const supported = ['felix', 'balance', 'daily', 'work', 'coinflip', 'slots', 'shop', 'buy', 'inventory', 'leaderboard', 'roll'];
+        if (supported.includes(pCmd)) {
+          const fakeOpts = [];
+          if (pCmd === 'coinflip' && parts[1] && parts[2]) {
+            fakeOpts.push({ name: 'side', value: parts[1].toLowerCase() });
+            fakeOpts.push({ name: 'bet', value: Math.max(1, parseInt(parts[2], 10) || 10) });
+          } else if (pCmd === 'slots' && parts[1]) {
+            fakeOpts.push({ name: 'bet', value: Math.max(1, parseInt(parts[1], 10) || 10) });
+          } else if (pCmd === 'buy' && parts[1]) {
+            fakeOpts.push({ name: 'item', value: parts[1].toLowerCase() });
+          } else if (pCmd === 'roll' && parts[1]) {
+            fakeOpts.push({ name: 'sides', value: Math.max(2, parseInt(parts[1], 10) || 20) });
+          }
+          const fakeInteraction = {
+            type: 2,
+            id: null,
+            token: null,
+            channel_id: msg.channel_id,
+            user: msg.author,
+            data: { name: pCmd, options: fakeOpts },
+          };
+          await handleInteraction(fakeInteraction, msg.channel_id);
           return;
         }
       }

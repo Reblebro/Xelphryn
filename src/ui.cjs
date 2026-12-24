@@ -275,9 +275,19 @@ function installSettingsUI(win, doc) {
             disabledThemes: Array.from(disabledThemes),
           });
           try {
-            if (!disabledPlugins.has(item.name)) win.Xelphryn?.runtime?.start(item.name);
-            else win.Xelphryn?.runtime?.stop(item.name);
-          } catch {}
+            const pid = item.name.replace(/\.(c?js)$/, '').toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+            if (!disabledPlugins.has(item.name)) {
+              const def = win.__xelPluginDefs?.[pid];
+              if (def) {
+                await win.Xelphryn?.runtime?.enable({
+                  id: pid,
+                  start: async (api) => { const r = await def.start(api); return typeof r === 'function' ? r : () => def.stop?.(); }
+                }, win.Xelphryn);
+              }
+            } else {
+              await win.Xelphryn?.runtime?.disable(pid);
+            }
+          } catch (e) { console.error('[Xelphryn] Toggle error:', e); }
           renderPanel(container);
         };
         row.append(left, btn);

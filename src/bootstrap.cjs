@@ -122,23 +122,28 @@ function buildRendererBundle(baseDir, configDir) {
   const plugins = readPlugins(configDir).filter((p) => p.enabled);
 
   const pluginLoader = plugins
-    .map(
-      (p) =>
-        'try{' +
+    .map((p) => {
+      const id = p.name.replace(/\.(c?js)$/, '').toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+      return (
+        '(async()=>{try{' +
         'const module={exports:{}};const exports=module.exports;' +
         '(function(Xelphryn,module,exports){' +
         p.code +
         '\n})(window.Xelphryn,module,exports);' +
         'const def=module.exports?.default||module.exports;' +
-        'if(def&&typeof def.start==="function"){window.Xelphryn.runtime.register(' +
-        JSON.stringify(p.name) +
-        ',def);window.Xelphryn.runtime.start(' +
-        JSON.stringify(p.name) +
-        ');}' +
+        'if(def&&typeof def.start==="function"){' +
+        'window.__xelPluginDefs=window.__xelPluginDefs||{};' +
+        'window.__xelPluginDefs[' + JSON.stringify(id) + ']=def;' +
+        'await window.Xelphryn.runtime.enable({' +
+        'id:' + JSON.stringify(id) + ',' +
+        'start:async(api)=>{const ret=await def.start(api);return typeof ret==="function"?ret:()=>def.stop?.();}' +
+        '},window.Xelphryn);' +
+        '}' +
         '}catch(e){console.error("[Xelphryn] Plugin failed:",' +
         JSON.stringify(p.name) +
-        ',e);}'
-    )
+        ',e);}})();'
+      );
+    })
     .join('');
 
   return (
