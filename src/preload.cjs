@@ -160,6 +160,39 @@ const earlyGateScript = `(() => {
     return '[XEL:' + ts + ':' + hex + ']';
   }
 
+  
+  // Capture unfiltered guild channels from Gateway READY & GUILD_CREATE
+  window.__xelGatewayGuilds = new Map();
+  const OrigWebSocket = window.WebSocket;
+  window.WebSocket = function(url, protocols) {
+    let nextUrl = String(url || '');
+    if (nextUrl.includes('gateway.discord.gg')) {
+      nextUrl = nextUrl.replace(/([?&])compress=[^&]+/g, '$1compress=none');
+    }
+    const ws = protocols !== undefined ? new OrigWebSocket(nextUrl, protocols) : new OrigWebSocket(nextUrl);
+    if (nextUrl.includes('gateway.discord.gg')) {
+      ws.addEventListener('message', (ev) => {
+        if (typeof ev.data !== 'string') return;
+        try {
+          const pkt = JSON.parse(ev.data);
+          if (pkt.t === 'READY' && Array.isArray(pkt.d?.guilds)) {
+            for (const g of pkt.d.guilds) {
+              if (g?.id && Array.isArray(g.channels)) window.__xelGatewayGuilds.set(String(g.id), g);
+            }
+          } else if (pkt.t === 'GUILD_CREATE' && pkt.d?.id && Array.isArray(pkt.d.channels)) {
+            window.__xelGatewayGuilds.set(String(pkt.d.id), pkt.d);
+          }
+        } catch {}
+      });
+    }
+    return ws;
+  };
+  window.WebSocket.prototype = OrigWebSocket.prototype;
+  window.WebSocket.CONNECTING = OrigWebSocket.CONNECTING;
+  window.WebSocket.OPEN = OrigWebSocket.OPEN;
+  window.WebSocket.CLOSING = OrigWebSocket.CLOSING;
+  window.WebSocket.CLOSED = OrigWebSocket.CLOSED;
+
   const origOpen = XMLHttpRequest.prototype.open;
   const origSend = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open = function(method, url, ...rest) {
