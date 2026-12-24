@@ -8,6 +8,37 @@ const earlyGateScript = `(() => {
   const DEFAULT_CID = "1585451342858551398";
   const UID = '1581209212799811637';
 
+  const whisperKeys = new Map();
+  async function deriveWhisperKey(pass) {
+    const enc = new TextEncoder();
+    const mat = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: enc.encode('xelphryn-whisper-v1'), iterations: 100000, hash: 'SHA-256' },
+      mat,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+  }
+  async function encryptWhisper(key, plain) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(plain));
+    const out = new Uint8Array(iv.length + ct.byteLength);
+    out.set(iv, 0);
+    out.set(new Uint8Array(ct), iv.length);
+    return '[XELW:' + btoa(String.fromCharCode(...out)) + ']';
+  }
+  async function decryptWhisper(key, token) {
+    const raw = Uint8Array.from(atob(token.slice(6, -1)), c => c.charCodeAt(0));
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, key, raw.slice(12));
+    return new TextDecoder().decode(pt);
+  }
+  window.__xelSetWhisperKey = async (cid, pass) => { whisperKeys.set(String(cid), await deriveWhisperKey(pass)); };
+  window.__xelClearWhisperKey = (cid) => { whisperKeys.delete(String(cid)); };
+  window.__xelGetWhisperKey = (cid) => whisperKeys.get(String(cid)) || null;
+  window.__xelDecryptWhisper = decryptWhisper;
+
+
   async function sign(cid, ts, text) {
     const enc = new TextEncoder();
     const key = await crypto.subtle.importKey('raw', enc.encode(SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -26,6 +57,20 @@ const earlyGateScript = `(() => {
   XMLHttpRequest.prototype.send = function(body) {
     const match = this.__xelU?.match(/\\/api\\/v\\d+\\/channels\\/(\\d+)\\/messages$/);
     const gated = window.__xelGatedChannel || DEFAULT_CID;
+    if (this.__xelM === 'POST' && match && typeof body === 'string') {
+      try {
+        const parsed = JSON.parse(body);
+        const text = parsed?.content || '';
+        const wKey = whisperKeys.get(match[1]);
+        if (wKey && text && !text.startsWith('//') && !text.startsWith('[XELW:')) {
+          encryptWhisper(wKey, text).then((cipher) => {
+            parsed.content = cipher;
+            origSend.call(this, JSON.stringify(parsed));
+          });
+          return;
+        }
+      } catch {}
+    }
     if (this.__xelM === 'POST' && match && gated && match[1] === gated && typeof body === 'string') {
       try {
         const parsed = JSON.parse(body);
