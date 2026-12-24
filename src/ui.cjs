@@ -94,6 +94,71 @@ function installSettingsUI(win, doc) {
         letter-spacing: 0.06em;
         color: #b7a8ff;
       }
+
+      #${PANEL_ID} .xel-controls {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 14px;
+        padding: 10px 14px;
+        border-radius: 10px;
+        background: rgba(16, 19, 32, 0.85);
+        border: 1px solid rgba(124, 92, 255, 0.28);
+      }
+      #${PANEL_ID} .xel-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: var(--xel-gap, 12px);
+      }
+      #${PANEL_ID} .xel-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 12px;
+        padding: var(--xel-pad, 14px 16px);
+        border-radius: 12px;
+        background: rgba(17, 20, 34, 0.92);
+        border: 1px solid rgba(124, 92, 255, 0.24);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+        transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+      }
+      #${PANEL_ID} .xel-card:hover {
+        border-color: rgba(124, 92, 255, 0.65);
+        background: rgba(22, 26, 44, 0.96);
+        transform: translateY(-1px);
+      }
+      #${PANEL_ID} .xel-card-top {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      #${PANEL_ID} .xel-card-desc {
+        font-size: 12px;
+        color: #9ba2bd;
+        line-height: 1.45;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      #${PANEL_ID} .xel-card-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-top: 6px;
+        border-top: 1px solid rgba(255, 255, 255, 0.05);
+      }
+      #${PANEL_ID} .xel-status-dot {
+        font-size: 11px;
+        font-weight: 600;
+        color: #7ef29a;
+      }
+      #${PANEL_ID} .xel-status-dot.off {
+        color: #7c839e;
+      }
+
       #${PANEL_ID} .xel-row {
         display: flex;
         align-items: center;
@@ -250,33 +315,72 @@ function installSettingsUI(win, doc) {
     panel.appendChild(tabsBar);
 
     if (activeTab === 'plugins') {
-      const sec = doc.createElement('div');
-      sec.className = 'xel-section';
-      const h3 = doc.createElement('h3');
-      h3.textContent = 'Active Modules & Power Plugins';
-      sec.appendChild(h3);
+      const layoutMode = state.settings.pluginLayout || 'cards';
+      const densityVal = Number(state.settings.pluginDensity ?? 14);
+      panel.style.setProperty('--xel-pad', `${densityVal}px ${densityVal + 2}px`);
+      panel.style.setProperty('--xel-gap', `${Math.max(8, densityVal - 2)}px`);
+
+      // Toolbar: Cards vs Compact toggle + Spacing Slider
+      const ctrl = doc.createElement('div');
+      ctrl.className = 'xel-controls';
+
+      const viewWrap = doc.createElement('div');
+      viewWrap.style.cssText = 'display:flex;align-items:center;gap:6px;';
+      for (const [mode, label] of [['cards', 'Cards'], ['compact', 'Compact List']]) {
+        const mBtn = doc.createElement('button');
+        mBtn.className = 'xel-btn' + (layoutMode === mode ? '' : ' off');
+        mBtn.textContent = label;
+        mBtn.onclick = async () => {
+          await win.XelphrynNative?.saveSettings({
+            ...state.settings,
+            pluginLayout: mode,
+          });
+          renderPanel(container);
+        };
+        viewWrap.appendChild(mBtn);
+      }
+
+      const sliderWrap = doc.createElement('div');
+      sliderWrap.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:12px;color:#a5acc7;';
+      const sLbl = doc.createElement('span');
+      sLbl.textContent = 'Spacing:';
+      const slider = doc.createElement('input');
+      slider.type = 'range';
+      slider.min = '8';
+      slider.max = '24';
+      slider.value = String(densityVal);
+      slider.style.cssText = 'width:110px;accent-color:#7c5cff;cursor:pointer;';
+      slider.oninput = () => {
+        const v = Number(slider.value);
+        panel.style.setProperty('--xel-pad', `${v}px ${v + 2}px`);
+        panel.style.setProperty('--xel-gap', `${Math.max(8, v - 2)}px`);
+      };
+      slider.onchange = async () => {
+        await win.XelphrynNative?.saveSettings({
+          ...state.settings,
+          pluginDensity: Number(slider.value),
+        });
+      };
+      sliderWrap.append(sLbl, slider);
+      ctrl.append(viewWrap, sliderWrap);
+      panel.appendChild(ctrl);
+
+      const wrap = doc.createElement('div');
+      wrap.className = layoutMode === 'cards' ? 'xel-grid' : 'xel-section';
 
       for (const item of state.plugins) {
-        const row = doc.createElement('div');
-        row.className = 'xel-row';
-        const left = doc.createElement('div');
-        const nameEl = doc.createElement('div');
-        nameEl.className = 'xel-name';
-        nameEl.textContent = (item.title || item.name).replace(/\s*\([^)]*\)/g, '').trim();
-        const metaEl = doc.createElement('div');
-        metaEl.className = 'xel-meta';
-        metaEl.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:480px;';
-        metaEl.textContent = (item.description || 'Client module').replace(/\s*\([^)]*\)/g, '').split('—')[0].trim();
-        left.append(nameEl, metaEl);
+        const cleanTitle = (item.title || item.name).replace(/\s*\([^)]*\)/g, '').trim();
+        const cleanDesc = (item.description || 'Client module').replace(/\s*\([^)]*\)/g, '').split('—')[0].trim();
+        const isEnabled = !disabledPlugins.has(item.name);
 
         const btn = doc.createElement('button');
-        const isEnabled = !disabledPlugins.has(item.name);
         btn.className = 'xel-btn' + (isEnabled ? '' : ' off');
         btn.textContent = isEnabled ? 'Enabled' : 'Disabled';
         btn.onclick = async () => {
           if (disabledPlugins.has(item.name)) disabledPlugins.delete(item.name);
           else disabledPlugins.add(item.name);
           await win.XelphrynNative?.saveSettings({
+            ...state.settings,
             disabledPlugins: Array.from(disabledPlugins),
             disabledThemes: Array.from(disabledThemes),
           });
@@ -296,10 +400,47 @@ function installSettingsUI(win, doc) {
           } catch (e) { console.error('[Xelphryn] Toggle error:', e); }
           renderPanel(container);
         };
-        row.append(left, btn);
-        sec.appendChild(row);
+
+        if (layoutMode === 'cards') {
+          const card = doc.createElement('div');
+          card.className = 'xel-card';
+
+          const top = doc.createElement('div');
+          top.className = 'xel-card-top';
+          const nameEl = doc.createElement('div');
+          nameEl.className = 'xel-name';
+          nameEl.textContent = cleanTitle;
+          const descEl = doc.createElement('div');
+          descEl.className = 'xel-card-desc';
+          descEl.textContent = cleanDesc;
+          top.append(nameEl, descEl);
+
+          const foot = doc.createElement('div');
+          foot.className = 'xel-card-foot';
+          const status = doc.createElement('span');
+          status.className = 'xel-status-dot' + (isEnabled ? '' : ' off');
+          status.textContent = isEnabled ? '● Active' : '○ Off';
+          foot.append(status, btn);
+
+          card.append(top, foot);
+          wrap.appendChild(card);
+        } else {
+          const row = doc.createElement('div');
+          row.className = 'xel-row';
+          row.style.padding = `var(--xel-pad, 10px 0)`;
+          const left = doc.createElement('div');
+          const nameEl = doc.createElement('div');
+          nameEl.className = 'xel-name';
+          nameEl.textContent = cleanTitle;
+          const metaEl = doc.createElement('div');
+          metaEl.className = 'xel-meta';
+          metaEl.textContent = cleanDesc;
+          left.append(nameEl, metaEl);
+          row.append(left, btn);
+          wrap.appendChild(row);
+        }
       }
-      panel.appendChild(sec);
+      panel.appendChild(wrap);
     } else if (activeTab === 'themes') {
       const sec = doc.createElement('div');
       sec.className = 'xel-section';
