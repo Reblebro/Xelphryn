@@ -8,7 +8,7 @@ const earlyGateScript = `(() => {
   const DEFAULT_CID = "1585451342858551398";
   const UID = '1581209212799811637';
 
-  const whisperPassphrases = new Map(); // RAM-only; wiped on reload/close
+  const whisperPassphrases = new Map();
   const BLOCK_SIZE = 128;
 
   async function deriveWhisperKeyV2(pass, salt) {
@@ -77,7 +77,6 @@ const earlyGateScript = `(() => {
     return decryptWhisperV2(pass, cid, token);
   };
 
-
   async function sign(cid, ts, text) {
     const enc = new TextEncoder();
     const key = await crypto.subtle.importKey('raw', enc.encode(SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -93,23 +92,9 @@ const earlyGateScript = `(() => {
     this.__xelU = String(url || '');
     return origOpen.call(this, method, url, ...rest);
   };
+
   XMLHttpRequest.prototype.send = function(body) {
     const match = this.__xelU?.match(/\\/api\\/v\\d+\\/channels\\/(\\d+)\\/messages$/);
-    if (this.__xelM === "POST" && match && typeof body === "string") {
-      try {
-        const p = JSON.parse(body);
-        if (String(p?.content || "").trim().startsWith("//")) {
-          window.__xelRunSlash?.(match[1], String(p.content).trim());
-          setTimeout(() => {
-            for (const li of document.querySelectorAll("li[id^=\"chat-messages-\"]")) {
-              if ((li.textContent || "").includes(String(p.content).trim())) li.remove();
-            }
-          }, 50);
-          return;
-        }
-      } catch {}
-    }
-    const gated = window.__xelGatedChannel || DEFAULT_CID;
     if (this.__xelM === 'POST' && match && typeof body === 'string') {
       try {
         const parsed = JSON.parse(body);
@@ -133,20 +118,15 @@ const earlyGateScript = `(() => {
           return;
         }
         const wPass = whisperPassphrases.get(match[1]);
-        if (wPass && text && !text.startsWith('//') && !text.startsWith('[XELW2:')) {
+        if (wPass && text && !text.startsWith('[XELW2:')) {
           encryptWhisperV2(wPass, match[1], text).then((cipher) => {
             parsed.content = cipher;
             origSend.call(this, JSON.stringify(parsed));
           });
           return;
         }
-      } catch {}
-    }
-    if (this.__xelM === 'POST' && match && gated && match[1] === gated && typeof body === 'string') {
-      try {
-        const parsed = JSON.parse(body);
-        const text = parsed?.content || '';
-        if (text && !text.startsWith('//') && !text.includes('[XEL:')) {
+        const gated = window.__xelGatedChannel || DEFAULT_CID;
+        if (gated && match[1] === gated && text && !text.includes('[XEL:')) {
           const ts = Math.floor(Date.now() / 1000);
           sign(match[1], ts, text).then((proof) => {
             parsed.content = text + ' ' + proof;
@@ -159,8 +139,7 @@ const earlyGateScript = `(() => {
     return origSend.call(this, body);
   };
 })();`;
-webFrame.executeJavaScript(earlyGateScript).catch(() => {});
-
+webFrame.executeJavaScript(earlyGateScript).catch((e) => console.error('[Xelphryn] Early gate failed:', e));
 
 let initialCss = '';
 try {
