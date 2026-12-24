@@ -117,14 +117,17 @@ function installSettingsUI(win, doc) {
         margin-top: 2px;
       }
       #${PANEL_ID} button.xel-btn {
-        padding: 6px 13px;
-        border-radius: 6px;
-        border: 1px solid rgba(124, 92, 255, 0.5);
-        background: rgba(124, 92, 255, 0.24);
+        min-width: 72px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(124, 92, 255, 0.55);
+        background: rgba(124, 92, 255, 0.26);
         color: #ffffff;
         font-weight: 600;
-        font-size: 12px;
+        font-size: 11px;
+        letter-spacing: 0.02em;
         cursor: pointer;
+        flex-shrink: 0;
       }
       #${PANEL_ID} button.xel-btn.off {
         background: rgba(255, 255, 255, 0.06);
@@ -225,7 +228,7 @@ function installSettingsUI(win, doc) {
     title.textContent = 'Xelphryn';
     const sub = doc.createElement('p');
     sub.className = 'xel-sub';
-    sub.textContent = 'Unseen. Unbound. Transformative. · v0.2.0 · ' + state.configDir;
+    sub.textContent = 'Unseen. Unbound. Transformative. · v0.6.0';
     panel.append(title, sub);
 
     const tabsBar = doc.createElement('div');
@@ -259,10 +262,11 @@ function installSettingsUI(win, doc) {
         const left = doc.createElement('div');
         const nameEl = doc.createElement('div');
         nameEl.className = 'xel-name';
-        nameEl.textContent = item.title || item.name;
+        nameEl.textContent = (item.title || item.name).replace(/\s*\([^)]*\)/g, '').trim();
         const metaEl = doc.createElement('div');
         metaEl.className = 'xel-meta';
-        metaEl.textContent = (item.description || '') + ' (' + item.name + ')';
+        metaEl.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:480px;';
+        metaEl.textContent = (item.description || 'Client module').replace(/\s*\([^)]*\)/g, '').split('—')[0].trim();
         left.append(nameEl, metaEl);
 
         const btn = doc.createElement('button');
