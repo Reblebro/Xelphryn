@@ -125,7 +125,7 @@ function buildRendererBundle(baseDir, configDir) {
     .map((p) => {
       const id = p.name.replace(/\.(c?js)$/, '').toLowerCase().replace(/[^a-z0-9-]+/g, '-');
       return (
-        '(async()=>{try{' +
+        '(async()=>{if(document.readyState==="loading")await new Promise(r=>document.addEventListener("DOMContentLoaded",r,{once:true}));try{' +
         'const module={exports:{}};const exports=module.exports;' +
         '(function(Xelphryn,module,exports){' +
         p.code +
