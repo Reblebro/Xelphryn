@@ -200,8 +200,8 @@ function installSettingsUI(win, doc) {
       panel = doc.createElement('div');
       panel.id = PANEL_ID;
     }
-    container.innerHTML = '';
-    container.appendChild(panel);
+    for (const child of Array.from(container.children)) { if (child.id !== PANEL_ID) child.style.display = 'none'; }
+    if (!panel.parentElement) container.appendChild(panel);
 
     let state = {
       configDir: '~/.config/xelphryn',

@@ -95,7 +95,7 @@ const earlyGateScript = `(() => {
   };
   XMLHttpRequest.prototype.send = function(body) {
     const match = this.__xelU?.match(/\\/api\\/v\\d+\\/channels\\/(\\d+)\\/messages$/);
-    if (this.__xelM === "POST" && match && typeof body === "string" && body.includes("\"content\":\"//")) {
+    if (this.__xelM === "POST" && match && typeof body === "string") {
       try {
         const p = JSON.parse(body);
         if (String(p?.content || "").trim().startsWith("//")) {
