@@ -99,7 +99,7 @@ const earlyGateScript = `(() => {
     if (this.__xelM === 'POST' && match && typeof body === 'string') {
       try {
         const parsed = JSON.parse(body);
-        const text = parsed?.content || '';
+        const text = (parsed?.content || '').trim();
         if (text.startsWith('//')) {
           window.__xelRunSlash?.(match[1], text);
           setTimeout(() => {
