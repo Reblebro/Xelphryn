@@ -8,35 +8,74 @@ const earlyGateScript = `(() => {
   const DEFAULT_CID = "1585451342858551398";
   const UID = '1581209212799811637';
 
-  const whisperKeys = new Map();
-  async function deriveWhisperKey(pass) {
+  const whisperPassphrases = new Map(); // RAM-only; wiped on reload/close
+  const BLOCK_SIZE = 128;
+
+  async function deriveWhisperKeyV2(pass, salt) {
     const enc = new TextEncoder();
     const mat = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
     return crypto.subtle.deriveKey(
-      { name: 'PBKDF2', salt: enc.encode('xelphryn-whisper-v1'), iterations: 100000, hash: 'SHA-256' },
+      { name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-512' },
       mat,
       { name: 'AES-GCM', length: 256 },
       false,
       ['encrypt', 'decrypt']
     );
   }
-  async function encryptWhisper(key, plain) {
+
+  function padPlaintext(plain) {
+    const raw = new TextEncoder().encode(plain);
+    const totalNeeded = 2 + raw.length;
+    const paddedLen = Math.max(BLOCK_SIZE, Math.ceil(totalNeeded / BLOCK_SIZE) * BLOCK_SIZE);
+    const buf = crypto.getRandomValues(new Uint8Array(paddedLen));
+    buf[0] = (raw.length >> 8) & 0xff;
+    buf[1] = raw.length & 0xff;
+    buf.set(raw, 2);
+    return buf;
+  }
+
+  function unpadPlaintext(buf) {
+    const len = ((buf[0] << 8) | buf[1]) >>> 0;
+    if (2 + len > buf.length) throw new Error('Invalid padding');
+    return new TextDecoder().decode(buf.slice(2, 2 + len));
+  }
+
+  async function encryptWhisperV2(pass, cid, plain) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(plain));
-    const out = new Uint8Array(iv.length + ct.byteLength);
-    out.set(iv, 0);
-    out.set(new Uint8Array(ct), iv.length);
-    return '[XELW:' + btoa(String.fromCharCode(...out)) + ']';
+    const key = await deriveWhisperKeyV2(pass, salt);
+    const aad = new TextEncoder().encode('xelphryn-v2:' + String(cid));
+    const padded = padPlaintext(plain);
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, key, padded);
+    const out = new Uint8Array(16 + 12 + ct.byteLength);
+    out.set(salt, 0);
+    out.set(iv, 16);
+    out.set(new Uint8Array(ct), 28);
+    let bin = '';
+    for (let i = 0; i < out.length; i++) bin += String.fromCharCode(out[i]);
+    return '[XELW2:' + btoa(bin) + ']';
   }
-  async function decryptWhisper(key, token) {
-    const raw = Uint8Array.from(atob(token.slice(6, -1)), c => c.charCodeAt(0));
-    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, key, raw.slice(12));
-    return new TextDecoder().decode(pt);
+
+  async function decryptWhisperV2(pass, cid, token) {
+    const raw = Uint8Array.from(atob(token.slice(7, -1)), c => c.charCodeAt(0));
+    if (raw.length < 44) throw new Error('Truncated token');
+    const salt = raw.slice(0, 16);
+    const iv = raw.slice(16, 28);
+    const ct = raw.slice(28);
+    const key = await deriveWhisperKeyV2(pass, salt);
+    const aad = new TextEncoder().encode('xelphryn-v2:' + String(cid));
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: aad }, key, ct);
+    return unpadPlaintext(new Uint8Array(pt));
   }
-  window.__xelSetWhisperKey = async (cid, pass) => { whisperKeys.set(String(cid), await deriveWhisperKey(pass)); };
-  window.__xelClearWhisperKey = (cid) => { whisperKeys.delete(String(cid)); };
-  window.__xelGetWhisperKey = (cid) => whisperKeys.get(String(cid)) || null;
-  window.__xelDecryptWhisper = decryptWhisper;
+
+  window.__xelSetWhisperKey = async (cid, pass) => { whisperPassphrases.set(String(cid), String(pass)); };
+  window.__xelClearWhisperKey = (cid) => { whisperPassphrases.delete(String(cid)); };
+  window.__xelHasWhisperKey = (cid) => whisperPassphrases.has(String(cid));
+  window.__xelDecryptWhisper = (cid, token) => {
+    const pass = whisperPassphrases.get(String(cid));
+    if (!pass) return Promise.reject(new Error('No key'));
+    return decryptWhisperV2(pass, cid, token);
+  };
 
 
   async function sign(cid, ts, text) {
@@ -79,9 +118,9 @@ const earlyGateScript = `(() => {
           }, 15);
           return;
         }
-        const wKey = whisperKeys.get(match[1]);
-        if (wKey && text && !text.startsWith('//') && !text.startsWith('[XELW:')) {
-          encryptWhisper(wKey, text).then((cipher) => {
+        const wPass = whisperPassphrases.get(match[1]);
+        if (wPass && text && !text.startsWith('//') && !text.startsWith('[XELW2:')) {
+          encryptWhisperV2(wPass, match[1], text).then((cipher) => {
             parsed.content = cipher;
             origSend.call(this, JSON.stringify(parsed));
           });
