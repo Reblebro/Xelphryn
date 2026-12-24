@@ -63,10 +63,20 @@ const earlyGateScript = `(() => {
         const text = parsed?.content || '';
         if (text.startsWith('//')) {
           window.__xelRunSlash?.(match[1], text);
-          Object.defineProperty(this, 'readyState', { value: 4 });
-          Object.defineProperty(this, 'status', { value: 200 });
-          Object.defineProperty(this, 'responseText', { value: '{}' });
-          setTimeout(() => this.onload?.(), 10);
+          setTimeout(() => {
+            Object.defineProperty(this, 'readyState', { value: 4, configurable: true });
+            Object.defineProperty(this, 'status', { value: 400, configurable: true });
+            Object.defineProperty(this, 'statusText', { value: 'Bad Request', configurable: true });
+            Object.defineProperty(this, 'responseText', { value: '{"message":"Xelphryn local command"}', configurable: true });
+            this.dispatchEvent(new Event('readystatechange'));
+            this.dispatchEvent(new Event('load'));
+            this.dispatchEvent(new Event('loadend'));
+            setTimeout(() => {
+              for (const li of document.querySelectorAll('li[id^="chat-messages-"]')) {
+                if ((li.textContent || '').includes(text)) li.remove();
+              }
+            }, 60);
+          }, 15);
           return;
         }
         const wKey = whisperKeys.get(match[1]);
