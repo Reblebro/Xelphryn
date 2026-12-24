@@ -546,7 +546,7 @@ function connect() {
       if (GATED_CHANNEL_ID && msg.channel_id === GATED_CHANNEL_ID) {
         const valid = verifyProof(msg.author.id, msg.channel_id, msg.content || '');
         if (!valid) {
-          console.log('[Felix Gate] Blocked non-Xelphryn message from', msg.author.username);
+          console.log('[Felix Gate] Blocked message from', msg.author.username, 'uid=' + msg.author.id, 'content=' + JSON.stringify(msg.content));
           await discordApi('DELETE', `/channels/${msg.channel_id}/messages/${msg.id}`).catch(() => {});
           const warn = await discordApi('POST', `/channels/${msg.channel_id}/messages`, {
             content: `<@${msg.author.id}> 🔒 **Xelphryn Client Required:** Only active Xelphryn clients can post in this channel.`,
