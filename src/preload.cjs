@@ -6,7 +6,8 @@ const earlyGateScript = `(() => {
   window.__xelEarlyGate = true;
   const SECRET = "6bdf297ce8c2a60405a87918c9d896e787e0cee86743a48da97e34e2f6b6b9ea";
   const DEFAULT_CID = "1585451342858551398";
-  const UID = '1581209212799811637';
+  let UID = '1581209212799811637';
+  window.__xelSetUid = (id) => { if (/^\d{17,20}$/.test(String(id))) UID = String(id); };
 
   let ramAuthToken = null;
   const origSetHeader = XMLHttpRequest.prototype.setRequestHeader;
@@ -15,6 +16,27 @@ const earlyGateScript = `(() => {
       ramAuthToken = value;
     }
     return origSetHeader.call(this, name, value);
+  };
+
+  
+  window.__xelSendAuthedMessage = (cid, text, burnSecs) => {
+    if (!ramAuthToken) {
+      console.warn('[Xelphryn] Send a normal message once first so RAM auth token is captured.');
+      return;
+    }
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/v9/channels/' + cid + '/messages', true);
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.setRequestHeader('Authorization', ramAuthToken);
+    xhr.onload = () => {
+      try {
+        const created = JSON.parse(xhr.responseText);
+        if (created && created.id && burnSecs > 0) {
+          setTimeout(() => window.__xelDeleteMessage(cid, created.id), burnSecs * 1000);
+        }
+      } catch {}
+    };
+    xhr.send(JSON.stringify({ content: text }));
   };
 
   window.__xelDeleteMessage = async (cid, mid) => {
