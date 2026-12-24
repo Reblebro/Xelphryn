@@ -201,6 +201,8 @@ function installSettingsUI(win, doc) {
       panel.id = PANEL_ID;
     }
     for (const child of Array.from(container.children)) { if (child.id !== PANEL_ID) child.style.display = 'none'; }
+    const topHdr = container.parentElement?.querySelector('h2, [class*="header_"]');
+    if (topHdr && !panel.contains(topHdr)) topHdr.style.display = 'none';
     if (!panel.parentElement) container.appendChild(panel);
 
     let state = {
