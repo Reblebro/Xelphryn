@@ -19,9 +19,11 @@ module.exports = {
     style.id = 'xel-hyperdrive-css';
     style.textContent = `
       li[id^="chat-messages-"] {
-        content-visibility: auto;
-        contain-intrinsic-size: 0 56px;
-        contain: layout style;
+        contain: style;
+        overflow: visible !important;
+      }
+      li[id^="chat-messages-"]:hover {
+        z-index: 5;
       }
       [class*="scroller_"] {
         will-change: scroll-position;
