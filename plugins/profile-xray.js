@@ -40,7 +40,7 @@ module.exports = {
     const ProfileStore = window.Xelphryn?.webpack?.findStore?.('UserProfileStore');
 
     function injectCard(modal) {
-      if (!modal || modal.querySelector('.xel-xray-card') || modal.querySelector('#xel-settings-panel') || /settings/i.test(modal.getAttribute('aria-label') || '') || /settings/i.test(modal.textContent?.slice(0, 120) || '')) return;
+      if (!modal || modal.querySelector('.xel-xray-card') || modal.querySelector('img[src*="attachments/"], [class*="carouselModal_"], [class*="zoomed_"]') || !modal.querySelector('[class*="userPopout"], [class*="userProfile"], [class*="profilePanel"]') || modal.querySelector('#xel-settings-panel') || /settings/i.test(modal.getAttribute('aria-label') || '') || /settings/i.test(modal.textContent?.slice(0, 120) || '')) return;
       const img = modal.querySelector('img[src*="/avatars/"], img[src*="/banners/"]');
       const match = img?.src?.match(/\/(?:avatars|banners)\/(\d{17,20})\//);
       if (!match) return;

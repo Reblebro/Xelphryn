@@ -288,8 +288,10 @@ module.exports = {
       popup.appendChild(bar);
 
       const rect = box.getBoundingClientRect();
-      popup.style.left = Math.max(12, rect.left) + 'px';
-      popup.style.bottom = window.innerHeight - rect.top + 10 + 'px';
+      const maxLeft = Math.max(12, window.innerWidth - 520);
+      popup.style.left = Math.min(maxLeft, Math.max(12, rect.left)) + 'px';
+      const bottomPx = Math.min(window.innerHeight - 80, Math.max(64, window.innerHeight - rect.top + 10));
+      popup.style.bottom = bottomPx + 'px';
       setOpen(true);
     }
 
@@ -346,8 +348,10 @@ module.exports = {
       });
 
       const rect = box.getBoundingClientRect();
-      popup.style.left = Math.max(12, rect.left) + 'px';
-      popup.style.bottom = window.innerHeight - rect.top + 10 + 'px';
+      const maxLeft = Math.max(12, window.innerWidth - 520);
+      popup.style.left = Math.min(maxLeft, Math.max(12, rect.left)) + 'px';
+      const bottomPx = Math.min(window.innerHeight - 80, Math.max(64, window.innerHeight - rect.top + 10));
+      popup.style.bottom = bottomPx + 'px';
       setOpen(true);
     }
 
